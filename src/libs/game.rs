@@ -17,10 +17,6 @@ impl Game {
         }
     }
 
-    pub fn set_table_cards(&mut self, cards: Vec<Card>) {
-        self.table_cards = cards;
-    }
-
     pub fn set_player_hand(&mut self, cards: Vec<Card>) {
         self.hand = cards;
     }
@@ -66,6 +62,13 @@ impl Game {
         } else {
             false
         }
+    }
+
+    pub fn display_status(&self) {
+        println!("-----------------------------------");
+        println!("Current table cards: {:?}", self.table_cards);
+        println!("Your current hand: {:?}", self.hand);
+        println!("-----------------------------------");
     }
 
     pub fn play_round(&mut self) {

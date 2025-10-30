@@ -6,29 +6,23 @@ pub struct Controller {}
 
 impl Controller {
     pub fn start_game() -> Game {
-        let mut game = Game::new();
-
-        Controller::query_table_cards(&mut game);
-
-        Controller::query_player_cards(&mut game);
+        let game = Game::new();
 
         return game;
     }
 
-    fn query_table_cards(game: &mut Game) {
-        print!("Enter cards on the table (e.g., 'AS KH 10D'): ");
+    pub fn query_table_cards(game: &mut Game) {
+        print!("Put cards on the table: ");
         io::stdout().flush().unwrap();
         let cards = Controller::query_cards(None);
-        game.set_table_cards(cards.clone());
-        println!("Table cards: {:?}", cards);
+        game.add_cards_to_table(cards.clone());
     }
 
-    fn query_player_cards(game: &mut Game) {
-        print!("Enter your cards (e.g., '2C 3D 4H'): ");
+    pub fn query_player_cards(game: &mut Game) {
+        print!("Enter your cards: ");
         io::stdout().flush().unwrap();
         let cards = Controller::query_cards(None);
         game.set_player_hand(cards.clone());
-        println!("Your cards: {:?}", cards);
     }
 
     fn parse_cards(input: &str, limit: Option<i8>) -> Vec<Card> {

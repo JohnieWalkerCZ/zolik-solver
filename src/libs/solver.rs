@@ -1,4 +1,6 @@
 use crate::libs::card::Card;
+use crate::libs::types::Type;
+use std::collections::HashSet;
 use std::fmt::{Debug, Formatter};
 use crate::libs::types::Number;
 
@@ -106,9 +108,9 @@ impl Solver {
             return false;
         }
         
-        // Try to form groups of size 3 and 4 starting from this card
+        // Try to form number groups of size 3 and 4
         for group_size in &[3, 4] {
-            // Try same number groups
+            // Only try same number groups (no more same-type groups for non-straights)
             let number_groups = Self::find_valid_groups(cards, used, idx, |c1, c2| {
                 c1.number == c2.number || c1.is_joker() || c2.is_joker()
             }, *group_size);
@@ -118,49 +120,28 @@ impl Solver {
                 let joker_count = group.iter().filter(|&&i| cards[i].is_joker()).count();
                 if joker_count <= 2 {
                     let card_group: Vec<Card> = group.iter().map(|&i| cards[i].clone()).collect();
-                    current_partition.push(card_group);
-                    for &card_idx in &group {
-                        used[card_idx] = true;
-                    }
                     
-                    if Self::partition_backtrack(cards, used, current_partition, best_partition, idx + 1) {
-                        return true;
+                    // Validate this is a proper number group
+                    if Self::is_valid_number_group(&card_group) {
+                        current_partition.push(card_group);
+                        for &card_idx in &group {
+                            used[card_idx] = true;
+                        }
+                        
+                        if Self::partition_backtrack(cards, used, current_partition, best_partition, idx + 1) {
+                            return true;
+                        }
+                        
+                        for &card_idx in &group {
+                            used[card_idx] = false;
+                        }
+                        current_partition.pop();
                     }
-                    
-                    for &card_idx in &group {
-                        used[card_idx] = false;
-                    }
-                    current_partition.pop();
-                }
-            }
-            
-            // Try same type groups (non-straight)
-            let type_groups = Self::find_valid_groups(cards, used, idx, |c1, c2| {
-                c1.card_type == c2.card_type || c1.is_joker() || c2.is_joker()
-            }, *group_size);
-            
-            for group in type_groups {
-                let joker_count = group.iter().filter(|&&i| cards[i].is_joker()).count();
-                if joker_count <= 2 {
-                    let card_group: Vec<Card> = group.iter().map(|&i| cards[i].clone()).collect();
-                    current_partition.push(card_group);
-                    for &card_idx in &group {
-                        used[card_idx] = true;
-                    }
-                    
-                    if Self::partition_backtrack(cards, used, current_partition, best_partition, idx + 1) {
-                        return true;
-                    }
-                    
-                    for &card_idx in &group {
-                        used[card_idx] = false;
-                    }
-                    current_partition.pop();
                 }
             }
         }
         
-        // Try to form straights of any size >= 3
+        // Try to form straights of any size >= 3 (still allowed)
         for straight_size in 3..=(cards.len() - used.iter().filter(|&&u| u).count()) {
             let straight_groups = Self::find_straight_groups(cards, used, idx, straight_size);
             
@@ -187,10 +168,40 @@ impl Solver {
         false
     }
     
-    // Helper methods (generate_combinations, combine, find_valid_groups, find_group_combinations, 
-    // find_straight_groups, find_straight_combinations, is_valid_straight, can_form_straight_with_jokers, 
-    // card_value) remain the same as in the previous implementation
+    fn is_valid_number_group(group: &Vec<Card>) -> bool {
+        if group.len() < 3 || group.len() > 4 {
+            return false;
+        }
+        
+        let joker_count = group.iter().filter(|card| card.is_joker()).count();
+        if joker_count > 2 {
+            return false;
+        }
+        
+        // Get all non-joker cards
+        let non_jokers: Vec<&Card> = group.iter().filter(|card| !card.is_joker()).collect();
+        
+        if non_jokers.is_empty() {
+            // Group with only jokers is invalid for number groups
+            return false;
+        }
+        
+        // All non-joker cards must have the same number
+        let first_number = &non_jokers[0].number;
+        if !non_jokers.iter().all(|card| &card.number == first_number) {
+            return false;
+        }
+        
+        // All non-joker cards must have distinct symbols
+        let symbols: HashSet<&Type> = non_jokers.iter().map(|card| &card.card_type).collect();
+        if symbols.len() != non_jokers.len() {
+            return false;
+        }
+        
+        true
+    }
     
+    // Helper methods remain the same...
     fn generate_combinations(hand: &Vec<Card>, size: usize) -> Vec<Vec<Card>> {
         let mut result = Vec::new();
         let mut current = Vec::new();
@@ -427,11 +438,9 @@ impl Solver {
         let missing_at_ends = span_needed - current_span - gaps;
         
         gaps + missing_at_ends.max(0) <= joker_count as i32
-    }
-    
+    }    
     fn card_value(card: &Card) -> i32 {
         match card.number {
-            Number::None => 0,
             Number::Ace => 1,
             Number::Two => 2,
             Number::Three => 3,
@@ -445,6 +454,7 @@ impl Solver {
             Number::Jack => 11,
             Number::Queen => 12,
             Number::King => 13,
+            Number::None => 0,
         }
     }
 }
